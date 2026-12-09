@@ -22,9 +22,9 @@
 3. **Authentication → Sign In / Providers**
    - *Allow new users to sign up* 은 켜 둡니다. 이메일 코드만 받으면 누구나 가입해 쓸 수 있고, 기록은 각자 자기 것만 보입니다.
    - 나중에 지인만 쓰게 하려면 이 옵션을 끄고 `app/login/page.tsx`의 `shouldCreateUser`를 `false`로 바꾼 뒤, 사용할 사람은 Users → Add user → Create new user(Auto Confirm 체크)로 추가합니다.
-4. **Authentication → Emails → Magic Link** 템플릿 본문에 코드가 보이도록 아래 줄을 넣고 저장:
-   `로그인 코드: {{ .Token }}`
-   (홈 화면에 설치한 앱은 메일 링크를 눌러도 앱으로 돌아오지 않아서, 6자리 코드로 로그인합니다.)
+4. **Authentication → URL Configuration**: 배포 후 Site URL과 Redirect URLs에 배포 주소(`https://….vercel.app`, `https://….vercel.app/auth/callback`)를 넣습니다. 로그인 메일의 링크가 이 주소로 돌아옵니다.
+   - 기본 메일은 템플릿을 고칠 수 없어 **로그인 링크**만 옵니다. 링크는 로그인 메일을 요청한 같은 브라우저에서 눌러야 합니다.
+   - 6자리 코드로도 로그인하려면 **Emails → SMTP Settings**에 메일 서버(예: Gmail 앱 비밀번호, Resend)를 연결한 뒤, **Magic link or OTP**와 **Confirm sign up** 템플릿 맨 위에 `<h2>로그인 코드: {{ .Token }}</h2>`를 넣습니다. 아이폰 홈 화면 앱에서는 코드 방식이 편합니다.
 6. **Project Settings → API** 에서 `Project URL`, `anon public` 키를 복사.
 
 > 기본 메일 발송은 시간당 몇 통으로 제한됩니다. 지인 몇 명이면 충분하지만, 늘어나면 Authentication → Emails → SMTP Settings 에 자체 메일 서버를 연결하세요.

@@ -4,8 +4,10 @@ import { supabaseBrowser } from "@/lib/supabase/client";
 
 /**
  * 이메일 6자리 코드 로그인.
- * 링크 대신 코드를 쓰는 이유: 홈 화면에 설치한 앱(PWA)은 메일 링크를 눌러도
- * 앱이 아닌 사파리/크롬에서 열려 로그인이 앱으로 넘어오지 않기 때문.
+ * 링크와 6자리 코드 둘 다 지원.
+ * - Supabase 기본 메일: 템플릿을 못 고쳐 링크만 옴 → /auth/callback 으로 로그인
+ * - SMTP 연결 후 템플릿에 {{ .Token }} 을 넣으면 코드로도 로그인 가능
+ *   (아이폰 홈 화면 앱은 메일 링크가 사파리로 열려 앱에 로그인이 안 넘어가므로 코드가 유리)
  * 처음 쓰는 이메일이면 코드 확인과 함께 가입됨 (shouldCreateUser: true).
  * 가입을 막으려면 false로 바꾸고 Supabase에서 가입 허용을 끄면 됨.
  */
@@ -21,14 +23,14 @@ export default function LoginPage() {
     e.preventDefault();
     setBusy(true);
     setMsg("");
-    const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
+    const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true, emailRedirectTo: `${window.location.origin}/auth/callback` } });
     setBusy(false);
     if (error) {
       setMsg(/not allowed|Signups/i.test(error.message) ? "지금은 새 가입을 받지 않아요." : /rate|limit/i.test(error.message) ? "메일을 너무 자주 요청했어요. 잠시 뒤 다시 시도해 주세요." : `보내지 못했어요: ${error.message}`);
       return;
     }
     setStep("code");
-    setMsg("메일로 받은 6자리 코드를 입력해 주세요.");
+    setMsg("메일을 보냈어요. 메일의 로그인 링크를 이 브라우저에서 누르거나, 메일에 6자리 코드가 있으면 아래에 입력해 주세요.");
   }
 
   async function verify(e: React.FormEvent) {
@@ -51,7 +53,7 @@ export default function LoginPage() {
           <b>류리의 임장노트</b>
         </div>
         <h1>로그인</h1>
-        <p className="sub">이메일로 6자리 로그인 코드를 받아요. 처음이면 바로 가입돼요.</p>
+        <p className="sub">이메일로 로그인 링크(또는 6자리 코드)를 받아요. 처음이면 바로 가입돼요.</p>
         {step === "email" ? (
           <form onSubmit={send}>
             <label className="f" htmlFor="email">
@@ -59,7 +61,7 @@ export default function LoginPage() {
               <input className="in" id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
             <button className="btn pri wide" disabled={busy}>
-              {busy ? "보내는 중…" : "로그인 코드 받기"}
+              {busy ? "보내는 중…" : "로그인 메일 받기"}
             </button>
           </form>
         ) : (
