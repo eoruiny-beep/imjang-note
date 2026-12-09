@@ -43,7 +43,13 @@ drop trigger if exists complexes_touch on public.complexes;
 create trigger complexes_touch before update on public.complexes
   for each row execute function public.touch_updated_at();
 
--- 4) 행 단위 보안: 각자 자기 기록만 읽고 쓸 수 있음
+-- 4) 로그인한 사용자에게 표 사용 권한 부여
+--    (최근 Supabase 프로젝트는 새 표에 권한을 자동으로 주지 않아 'permission denied'가 남)
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on public.complexes to authenticated;
+grant select, insert, update, delete on public.photos to authenticated;
+
+-- 5) 행 단위 보안: 각자 자기 기록만 읽고 쓸 수 있음
 alter table public.complexes enable row level security;
 alter table public.photos enable row level security;
 
@@ -57,7 +63,7 @@ create policy "own photos" on public.photos
   for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 
--- 5) 사진 저장소: 비공개 버킷, 경로 첫 폴더가 본인 user id 인 파일만 접근
+-- 6) 사진 저장소: 비공개 버킷, 경로 첫 폴더가 본인 user id 인 파일만 접근
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('photos', 'photos', false, 10485760, array['image/jpeg','image/png','image/webp'])
 on conflict (id) do nothing;
