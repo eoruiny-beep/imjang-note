@@ -6,7 +6,8 @@ import { supabaseBrowser } from "@/lib/supabase/client";
  * 이메일 6자리 코드 로그인.
  * 링크 대신 코드를 쓰는 이유: 홈 화면에 설치한 앱(PWA)은 메일 링크를 눌러도
  * 앱이 아닌 사파리/크롬에서 열려 로그인이 앱으로 넘어오지 않기 때문.
- * 초대된 사람만 로그인 가능 (shouldCreateUser: false).
+ * 처음 쓰는 이메일이면 코드 확인과 함께 가입됨 (shouldCreateUser: true).
+ * 가입을 막으려면 false로 바꾸고 Supabase에서 가입 허용을 끄면 됨.
  */
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -20,10 +21,10 @@ export default function LoginPage() {
     e.preventDefault();
     setBusy(true);
     setMsg("");
-    const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: false } });
+    const { error } = await sb.auth.signInWithOtp({ email: email.trim(), options: { shouldCreateUser: true } });
     setBusy(false);
     if (error) {
-      setMsg(/not allowed|not found|Signups/i.test(error.message) ? "초대된 이메일만 로그인할 수 있어요." : `보내지 못했어요: ${error.message}`);
+      setMsg(/not allowed|Signups/i.test(error.message) ? "지금은 새 가입을 받지 않아요." : /rate|limit/i.test(error.message) ? "메일을 너무 자주 요청했어요. 잠시 뒤 다시 시도해 주세요." : `보내지 못했어요: ${error.message}`);
       return;
     }
     setStep("code");
@@ -50,7 +51,7 @@ export default function LoginPage() {
           <b>류리의 임장노트</b>
         </div>
         <h1>로그인</h1>
-        <p className="sub">초대받은 이메일로 로그인 코드를 받아요.</p>
+        <p className="sub">이메일로 6자리 로그인 코드를 받아요. 처음이면 바로 가입돼요.</p>
         {step === "email" ? (
           <form onSubmit={send}>
             <label className="f" htmlFor="email">
