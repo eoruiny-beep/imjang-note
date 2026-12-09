@@ -30,7 +30,7 @@ export default function LoginPage() {
       return;
     }
     setStep("code");
-    setMsg("메일을 보냈어요. 메일의 로그인 링크를 이 브라우저에서 누르거나, 메일에 6자리 코드가 있으면 아래에 입력해 주세요.");
+    setMsg("메일을 보냈어요. 메일에 있는 로그인 코드(숫자)를 아래에 입력하거나, 메일의 링크를 이 브라우저에서 눌러 주세요.");
   }
 
   async function verify(e: React.FormEvent) {
@@ -53,7 +53,7 @@ export default function LoginPage() {
           <b>류리의 임장노트</b>
         </div>
         <h1>로그인</h1>
-        <p className="sub">이메일로 로그인 링크(또는 6자리 코드)를 받아요. 처음이면 바로 가입돼요.</p>
+        <p className="sub">이메일로 로그인 코드를 받아요. 처음이면 바로 가입돼요.</p>
         {step === "email" ? (
           <form onSubmit={send}>
             <label className="f" htmlFor="email">
@@ -67,8 +67,8 @@ export default function LoginPage() {
         ) : (
           <form onSubmit={verify}>
             <label className="f" htmlFor="code">
-              6자리 코드
-              <input className="in code" id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
+              메일로 받은 코드
+              <input className="in code" id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" maxLength={10} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
             </label>
             <button className="btn pri wide" disabled={busy}>
               {busy ? "확인 중…" : "로그인"}
