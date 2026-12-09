@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { isOk, parseMolitXml, rankNames, recentMonths, toRent, toTrade } from "@/lib/molit";
+import { jeonseRate, manwon, normName } from "@/lib/format";
+
+const tradeXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header>
+<body><items>
+<item><aptDong>101</aptDong><aptNm>고덕그라시움</aptNm><buildYear>2019</buildYear><cdealDay> </cdealDay><cdealType> </cdealType><dealAmount>165,000</dealAmount><dealDay>7</dealDay><dealMonth>11</dealMonth><dealYear>2026</dealYear><dealingGbn>중개거래</dealingGbn><excluUseAr>84.97</excluUseAr><floor>12</floor><umdNm>고덕동</umdNm></item>
+<item><aptNm>고덕그라시움</aptNm><cdealType>O</cdealType><dealAmount>99,000</dealAmount><dealDay>3</dealDay><dealMonth>11</dealMonth><dealYear>2026</dealYear><excluUseAr>59.9</excluUseAr><floor>3</floor><umdNm>고덕동</umdNm></item>
+</items><numOfRows>1000</numOfRows><pageNo>1</pageNo><totalCount>2</totalCount></body></response>`;
+
+const singleRentXml = `<response><header><resultCode>000</resultCode><resultMsg>OK</resultMsg></header><body><items><item><aptNm>헬리오시티</aptNm><contractType>신규</contractType><dealDay>21</dealDay><dealMonth>9</dealMonth><dealYear>2026</dealYear><deposit>98,000</deposit><excluUseAr>84.99</excluUseAr><floor>20</floor><monthlyRent>0</monthlyRent><umdNm>가락동</umdNm></item></items><totalCount>1</totalCount></body></response>`;
+
+const gwError = `<OpenAPI_ServiceResponse><cmmMsgHeader><errMsg>SERVICE ERROR</errMsg><returnAuthMsg>SERVICE_KEY_IS_NOT_REGISTERED_ERROR</returnAuthMsg><returnReasonCode>30</returnReasonCode></cmmMsgHeader></OpenAPI_ServiceResponse>`;
+
+describe("국토부 실거래가 XML 파서", () => {
+  it("여러 건 매매를 읽고 금액 쉼표·날짜·해제 여부를 정리한다", () => {
+    const p = parseMolitXml(tradeXml);
+    expect(isOk(p.code)).toBe(true);
+    expect(p.total).toBe(2);
+    const t = p.items.map(toTrade);
+    expect(t[0]).toMatchObject({ name: "고덕그라시움", dong: "고덕동", price: 165000, area: 84.97, floor: "12", date: "2026-11-07", canceled: false });
+    expect(t[1].canceled).toBe(true);
+  });
+
+  it("한 건만 있을 때(item이 배열이 아님)도 읽는다", () => {
+    const p = parseMolitXml(singleRentXml);
+    expect(p.items).toHaveLength(1);
+    expect(toRent(p.items[0])).toMatchObject({ deposit: 98000, monthly: 0, date: "2026-09-21", contractType: "신규" });
+  });
+
+  it("인증키 오류 응답을 코드와 메시지로 돌려준다", () => {
+    const p = parseMolitXml(gwError);
+    expect(p.code).toBe("30");
+    expect(isOk(p.code)).toBe(false);
+    expect(p.msg).toContain("NOT_REGISTERED");
+  });
+
+  it("결과가 없으면 빈 배열", () => {
+    const p = parseMolitXml(`<response><header><resultCode>000</resultCode></header><body><items></items><totalCount>0</totalCount></body></response>`);
+    expect(p.items).toEqual([]);
+  });
+});
+
+describe("도우미", () => {
+  it("최근 n개월을 연도 경계까지 계산", () => {
+    expect(recentMonths(3, new Date(2026, 0, 15))).toEqual(["202601", "202512", "202511"]);
+  });
+  it("단지명 후보를 비슷한 순으로", () => {
+    expect(rankNames(["고덕아이파크", "고덕 그라시움", "고덕센트럴푸르지오"], "고덕그라시움")[0]).toBe("고덕 그라시움");
+    expect(normName("래미안 (1단지) 아파트")).toBe("래미안");
+  });
+  it("만원 표기와 전세가율", () => {
+    expect(manwon(165000)).toBe("16억 5,000");
+    expect(manwon(98000)).toBe("9억 8,000");
+    expect(manwon(5000)).toBe("5,000만");
+    expect(jeonseRate({ area: "84", sale: "16.5", jeon: "7.4" })).toBe("45%");
+  });
+});
