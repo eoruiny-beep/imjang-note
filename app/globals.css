@@ -8,6 +8,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
+html{background:var(--bg)}
 body{background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;letter-spacing:-.02em;overflow-x:clip}
 button,input,textarea{font:inherit;color:inherit;letter-spacing:inherit}
 button{cursor:pointer}
@@ -170,7 +171,7 @@ select.in{appearance:none;background:var(--card) url("data:image/svg+xml,%3Csvg 
 .hits button{width:100%;text-align:left;border:1px solid transparent;background:var(--card);border-radius:12px;padding:10px 14px;display:grid;gap:2px;box-shadow:var(--sh3)}
 .hits button:hover{border-color:var(--pri)}
 .hits b{font-size:15px}.hits span{font-size:13px;color:var(--ink2)}.hits small{font-size:11px;color:var(--sub)}
-.login{min-height:100%;display:grid;place-items:center;padding:20px;background:radial-gradient(60% 60% at 80% 10%,rgba(207,206,254,.7),transparent 70%),radial-gradient(50% 50% at 10% 90%,rgba(232,231,255,.9),transparent 70%),var(--bg)}
+.login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));background:radial-gradient(60% 60% at 80% 10%,light-dark(rgba(207,206,254,.7),rgba(99,97,252,.22)),transparent 70%),radial-gradient(50% 50% at 10% 90%,light-dark(rgba(232,231,255,.9),rgba(99,97,252,.12)),transparent 70%),var(--bg);background-attachment:fixed}
 .login-card{width:min(400px,100%);border-radius:20px;padding:28px 24px}
 .login form{display:grid;gap:14px;margin-top:18px}
 .login .wide{width:100%;height:48px}
