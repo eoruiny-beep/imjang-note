@@ -2,7 +2,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Complex } from "@/lib/types";
-import { displayName, eok, jeonseRate } from "@/lib/format";
+import { displayName, eok, jeonseRate, shortWon } from "@/lib/format";
+import type { Summary } from "@/lib/molit";
 
 declare global {
   interface Window {
@@ -21,6 +22,7 @@ type Props = {
   selectedId: string | null;
   mode: "price" | "photo";
   thumbs: Record<string, string | undefined>;
+  summaries: Record<string, Summary>;
   picking: boolean;
   onSelect: (id: string) => void;
   onPick: (lat: number, lng: number) => void;
@@ -74,13 +76,13 @@ function pinNode() {
   return svg;
 }
 
-function markerNode(c: Complex, full: boolean, mode: Props["mode"], thumb: string | undefined, selected: boolean) {
-  const root = buildCard(c, full, mode, thumb, selected);
+function markerNode(c: Complex, full: boolean, mode: Props["mode"], thumb: string | undefined, selected: boolean, sum?: Summary) {
+  const root = buildCard(c, full, mode, thumb, selected, sum);
   root.append(pinNode());
   return root;
 }
 
-function buildCard(c: Complex, full: boolean, mode: Props["mode"], thumb: string | undefined, selected: boolean) {
+function buildCard(c: Complex, full: boolean, mode: Props["mode"], thumb: string | undefined, selected: boolean, sum?: Summary) {
   const root = el("div", `mk${selected ? " sel" : ""}${c.visited ? " done" : ""}`);
   root.setAttribute("role", "button");
   root.setAttribute("aria-label", displayName(c.name));
@@ -96,27 +98,50 @@ function buildCard(c: Complex, full: boolean, mode: Props["mode"], thumb: string
     root.append(card);
     return root;
   }
-  const u = c.units?.[0];
+  const asks = (c.units || []).filter((x) => parseFloat(x.sale) > 0 || parseFloat(x.jeon) > 0).slice(0, 3);
+  const deals = sum?.rows ?? [];
   if (!full && !selected) {
     const pill = el("div", "pill");
     pill.append(c.visited ? el("span", "ck", "✓") : el("i"), el("span", "", displayName(c.name)));
-    if (u && parseFloat(u.sale) > 0) pill.append(el("span", "s", eok(u.sale)));
+    const ask = asks.find((x) => parseFloat(x.sale) > 0);
+    const deal = deals.find((d) => d.sale);
+    if (ask) pill.append(el("span", "s", eok(ask.sale)));
+    else if (deal) pill.append(el("span", "s", shortWon(deal.sale)));
     root.append(pill);
     return root;
   }
   const box = el("div", "box");
-  const hd = el("div", "hd");
-  hd.append(el("span", "", `${c.year || "–"}년 · ${c.households ? Number(c.households).toLocaleString("ko-KR") + "세대" : "–"}`), el("span", "", c.fav ? "★" : ""));
+  const meta = [c.year ? `${c.year}년` : "", c.households ? `${Number(c.households).toLocaleString("ko-KR")}세대` : ""].filter(Boolean).join(" · ");
+  if (meta || c.fav) {
+    const hd = el("div", "hd");
+    hd.append(el("span", "", meta), el("span", "", c.fav ? "★" : ""));
+    box.append(hd);
+  }
   const nm = el("div", "nm", displayName(c.name));
   if (c.visited) nm.append(el("span", "ck", "✓"));
-  box.append(hd, nm);
-  const rows = (c.units || []).slice(0, 3);
-  if (!rows.length) box.append(el("div", "rw r", "호가 미입력"));
-  rows.forEach((x) => {
-    const rw = el("div", "rw");
-    rw.append(el("span", "", `${x.area || "–"}㎡`), el("span", "s", eok(x.sale)), el("span", "j", eok(x.jeon)), el("span", "r", jeonseRate(x)));
-    box.append(rw);
-  });
+  box.append(nm);
+  if (deals.length) {
+    box.append(el("div", "sec", "최근 실거래"));
+    deals.forEach((d) => {
+      const rw = el("div", "rw");
+      rw.append(
+        el("span", "", `${d.area}㎡`),
+        el("span", "s", d.sale ? shortWon(d.sale) : "–"),
+        el("span", "j", d.jeon ? shortWon(d.jeon) : "–"),
+        el("span", "r", (d.saleDate || d.jeonDate || "").slice(2, 7).replace("-", "."))
+      );
+      box.append(rw);
+    });
+  }
+  if (asks.length) {
+    box.append(el("div", "sec", "내가 적은 호가"));
+    asks.forEach((x) => {
+      const rw = el("div", "rw");
+      rw.append(el("span", "", `${x.area || "–"}㎡`), el("span", "s", eok(x.sale)), el("span", "j", eok(x.jeon)), el("span", "r", jeonseRate(x)));
+      box.append(rw);
+    });
+  }
+  if (!deals.length && !asks.length) box.append(el("div", "rw r", !sum ? "실거래가 불러오는 중…" : sum.error ? sum.error : "최근 6개월 거래 없음"));
   root.append(box);
   return root;
 }
@@ -166,7 +191,7 @@ const KakaoMap = forwardRef<MapHandle, Props>(function KakaoMap(p, ref) {
     overlays.current.forEach((o) => o.setMap(null));
     const full = level <= 5;
     overlays.current = p.items.map((c) => {
-      const node = markerNode(c, full, p.mode, p.thumbs[c.id], c.id === p.selectedId);
+      const node = markerNode(c, full, p.mode, p.thumbs[c.id], c.id === p.selectedId, p.summaries[c.id]);
       node.addEventListener("click", (e) => {
         e.stopPropagation();
         pickRef.current.onSelect(c.id);
@@ -181,7 +206,7 @@ const KakaoMap = forwardRef<MapHandle, Props>(function KakaoMap(p, ref) {
       o.setMap(m);
       return o;
     });
-  }, [p.items, p.selectedId, p.mode, p.thumbs, level, ready]);
+  }, [p.items, p.selectedId, p.mode, p.thumbs, p.summaries, level, ready]);
 
   useEffect(() => {
     if (map.current) map.current.setCursor?.(p.picking ? "crosshair" : "");

@@ -4,6 +4,7 @@ import KakaoMap, { type MapHandle } from "./KakaoMap";
 import ComplexDetail from "./ComplexDetail";
 import AddSheet from "./AddSheet";
 import { useComplexes } from "@/lib/useComplexes";
+import { useSummaries } from "@/lib/useSummaries";
 import type { PlaceHit, Region } from "@/lib/types";
 import { avgScore, displayName, eok } from "@/lib/format";
 
@@ -20,6 +21,7 @@ async function lookupRegion(lat: number, lng: number): Promise<Region> {
 export default function ImjangApp({ userId, email }: { userId: string; email: string }) {
   const data = useComplexes(userId);
   const { items, photos } = data;
+  const summaries = useSummaries(items);
   const mapRef = useRef<MapHandle>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [mode, setMode] = useState<"price" | "photo">("price");
@@ -108,7 +110,7 @@ export default function ImjangApp({ userId, email }: { userId: string; email: st
   return (
     <div className="app">
       <section className="map" aria-label="임장 지도">
-        <KakaoMap ref={mapRef} items={shown} selectedId={sel} mode={mode} thumbs={thumbs} picking={!!pick} onSelect={(id) => select(id)} onPick={onPick} />
+        <KakaoMap ref={mapRef} items={shown} selectedId={sel} mode={mode} thumbs={thumbs} summaries={summaries} picking={!!pick} onSelect={(id) => select(id)} onPick={onPick} />
         <div className="tb gls">
           <div className="seg" role="group" aria-label="지도 표시">
             <button aria-pressed={mode === "price"} onClick={() => setMode("price")}>시세박스</button>

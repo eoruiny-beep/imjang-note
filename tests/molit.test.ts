@@ -57,3 +57,21 @@ describe("도우미", () => {
     expect(jeonseRate({ area: "84", sale: "16.5", jeon: "7.4" })).toBe("45%");
   });
 });
+
+import { summarize } from "@/lib/molit";
+describe("시세박스 요약", () => {
+  const T = (name: string, area: number, price: number, date: string, canceled = false) => ({ name, dong: "입정동", area, floor: "5", price, date, canceled, dealType: "" });
+  const R = (name: string, area: number, deposit: number, monthly: number, date: string) => ({ name, dong: "입정동", area, floor: "5", deposit, monthly, date, contractType: "" });
+  it("평형별 최근 매매·전세를 고르고 해제·월세는 뺀다", () => {
+    const s = summarize(
+      [T("힐스테이트세운센트럴1단지", 59.9, 120000, "2026-10-01"), T("힐스테이트세운센트럴1단지", 59.8, 125000, "2026-11-02"), T("힐스테이트세운센트럴1단지", 59.9, 99000, "2026-11-20", true), T("다른단지", 84, 1, "2026-11-01")],
+      [R("힐스테이트세운센트럴1단지", 59.9, 60000, 0, "2026-11-05"), R("힐스테이트세운센트럴1단지", 59.9, 10000, 150, "2026-11-25")],
+      "힐스테이트세운센트럴1단지아파트"
+    );
+    expect(s.name).toBe("힐스테이트세운센트럴1단지");
+    expect(s.rows).toEqual([{ area: 60, n: 3, sale: 125000, saleDate: "2026-11-02", jeon: 60000, jeonDate: "2026-11-05" }]);
+  });
+  it("거래가 없으면 빈 목록", () => {
+    expect(summarize([], [], "아무단지").rows).toEqual([]);
+  });
+});

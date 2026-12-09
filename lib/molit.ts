@@ -5,6 +5,9 @@ import { normName } from "./format";
 /** 국토교통부 실거래가 공개 API (공공데이터포털) */
 export const TRADE_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptTradeDev/getRTMSDataSvcAptTradeDev";
 export const RENT_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcAptRent/getRTMSDataSvcAptRent";
+/** 오피스텔 (별도 활용신청 필요. 신청 전이면 조용히 건너뜀) */
+export const OFFI_TRADE_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcOffiTrade/getRTMSDataSvcOffiTrade";
+export const OFFI_RENT_URL = "https://apis.data.go.kr/1613000/RTMSDataSvcOffiRent/getRTMSDataSvcOffiRent";
 
 const parser = new XMLParser({ ignoreAttributes: true, parseTagValue: false, trimValues: true });
 
@@ -40,7 +43,7 @@ export const isOk = (code: string) => code === "000" || code === "00";
 
 export function toTrade(r: Raw): Trade {
   return {
-    name: str(r.aptNm),
+    name: str(r.aptNm) || str(r.offiNm),
     dong: str(r.umdNm),
     area: num(r.excluUseAr),
     floor: str(r.floor),
@@ -53,7 +56,7 @@ export function toTrade(r: Raw): Trade {
 
 export function toRent(r: Raw): Rent {
   return {
-    name: str(r.aptNm),
+    name: str(r.aptNm) || str(r.offiNm),
     dong: str(r.umdNm),
     area: num(r.excluUseAr),
     floor: str(r.floor),
@@ -104,4 +107,42 @@ export function rankNames(names: string[], target: string): string[] {
     return (common / Math.max(a.length, t.length)) * 60;
   };
   return [...names].sort((x, y) => score(y) - score(x) || x.localeCompare(y, "ko"));
+}
+
+export type SummaryRow = { area: number; sale?: number; saleDate?: string; jeon?: number; jeonDate?: string; n: number };
+export type Summary = { name: string; rows: SummaryRow[]; error?: string };
+
+/** 한 단지의 평형별 최근 매매·전세 (거래 많은 평형 3개까지, 면적 순) */
+export function summarize(trades: Trade[], rents: Rent[], want: string): Summary {
+  const names = [...new Set([...trades.map((t) => t.name), ...rents.map((r) => r.name)])].filter(Boolean);
+  const name = names.includes(want) ? want : rankNames(names, want)[0] ?? "";
+  if (!name) return { name: "", rows: [] };
+  const t = trades.filter((x) => x.name === name && !x.canceled).sort((a, b) => b.date.localeCompare(a.date));
+  const j = rents.filter((x) => x.name === name && x.monthly === 0).sort((a, b) => b.date.localeCompare(a.date));
+  const map = new Map<number, SummaryRow>();
+  const row = (a: number) => map.get(a) ?? (map.set(a, { area: a, n: 0 }), map.get(a)!);
+  t.forEach((x) => {
+    const r = row(Math.round(x.area));
+    r.n++;
+    if (r.sale === undefined) { r.sale = x.price; r.saleDate = x.date; }
+  });
+  j.forEach((x) => {
+    const r = row(Math.round(x.area));
+    r.n++;
+    if (r.jeon === undefined) { r.jeon = x.deposit; r.jeonDate = x.date; }
+  });
+  const rows = [...map.values()].sort((a, b) => b.n - a.n).slice(0, 3).sort((a, b) => a.area - b.area);
+  return { name, rows };
+}
+
+/** 아파트 + 오피스텔 최근 n개월 거래를 한 번에. 오피스텔 API 오류(미신청 등)는 무시 */
+export async function fetchAll(key: string, lawd: string, months: number, dong: string) {
+  const yms = recentMonths(months);
+  const get = (url: string) => Promise.all(yms.map((ym) => fetchMonth(url, key, lawd, ym))).then((a) => a.flat());
+  const soft = (url: string) => get(url).catch(() => [] as Record<string, unknown>[]);
+  const [at, ar, ot, or] = await Promise.all([get(TRADE_URL), get(RENT_URL), soft(OFFI_TRADE_URL), soft(OFFI_RENT_URL)]);
+  const inDong = <T extends { dong: string }>(x: T) => !dong || x.dong === dong;
+  const trades = [...at, ...ot].map(toTrade).filter(inDong).sort((a, b) => b.date.localeCompare(a.date));
+  const rents = [...ar, ...or].map(toRent).filter(inDong).sort((a, b) => b.date.localeCompare(a.date));
+  return { trades, rents, months: yms };
 }

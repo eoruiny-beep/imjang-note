@@ -45,3 +45,9 @@ export const normName = (s: string) =>
 
 /** 화면 표시용 단지명 (비어 있으면 대신 보여 줄 이름) */
 export const displayName = (name: string | null | undefined) => (name ?? "").trim() || "이름 없는 단지";
+
+/** 만원 → 지도용 짧은 표기 "15.9억" / "9,800만" */
+export const shortWon = (v?: number) => {
+  if (!v || !Number.isFinite(v)) return "–";
+  return v >= 10000 ? `${Math.round(v / 1000) / 10}억` : `${v.toLocaleString("ko-KR")}만`;
+};

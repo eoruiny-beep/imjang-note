@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/supabase/server";
-import { fetchMonth, recentMonths, RENT_URL, toRent, toTrade, TRADE_URL } from "@/lib/molit";
+import { fetchAll, recentMonths } from "@/lib/molit";
 import type { TradeResponse } from "@/lib/types";
 
 /**
@@ -20,13 +20,7 @@ export async function GET(req: Request) {
 
   const yms = recentMonths(months);
   try {
-    const [tr, rt] = await Promise.all([
-      Promise.all(yms.map((ym) => fetchMonth(TRADE_URL, key, lawd, ym))),
-      Promise.all(yms.map((ym) => fetchMonth(RENT_URL, key, lawd, ym))),
-    ]);
-    const inDong = <T extends { dong: string }>(x: T) => !dong || x.dong === dong;
-    const trades = tr.flat().map(toTrade).filter(inDong).sort((a, b) => b.date.localeCompare(a.date));
-    const rents = rt.flat().map(toRent).filter(inDong).sort((a, b) => b.date.localeCompare(a.date));
+    const { trades, rents } = await fetchAll(key, lawd, months, dong);
     const names = [...new Set([...trades.map((t) => t.name), ...rents.map((r) => r.name)])].filter(Boolean);
     const body: TradeResponse = { trades, rents, names, months: yms };
     return NextResponse.json(body);
