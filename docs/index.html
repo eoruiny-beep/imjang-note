@@ -131,7 +131,7 @@ h1{font-size:24px;line-height:1.5;margin:0;font-weight:700}
       <p class="sub" id="saveMode">기록을 불러오는 중…</p>
       <div class="kp"><div><b id="kFav">0</b><span>관심단지</span></div><div><b id="kVis">0</b><span>임장 완료</span></div><div><b id="kAvg">–</b><span>평균 점수</span></div></div>
     </div>
-    <div class="sr"><input class="in" id="q" type="search" placeholder="단지명 또는 구 검색" aria-label="단지 검색"></div>
+    <div class="sr"><input class="in" id="q" type="search" placeholder="내 단지 이름 또는 구 이름 (예: 송파구)" aria-label="단지 검색"></div>
     <div class="ch" role="group" aria-label="목록 필터">
       <button data-f="all" aria-pressed="true">전체</button><button data-f="fav" aria-pressed="false">★ 관심</button><button data-f="vis" aria-pressed="false">✓ 임장 완료</button><button data-f="todo" aria-pressed="false">가볼 곳</button>
     </div>
@@ -275,7 +275,7 @@ function renderMarkers(){
   const arr=shown().filter(passes).sort((a,b)=>(a.id===sel)-(b.id===sel)||b.lat-a.lat);
   ov.insertAdjacentHTML('beforeend',arr.map(it=>{const[x,y]=P(it.lon,it.lat);return `<div class="mk${it.id===sel?' sel':''}" data-id="${esc(it.id)}" data-x="${x}" data-y="${y}">${markerHtml(it)}</div>`}).join(''));
   ov.querySelectorAll('.mk').forEach(e=>e.style.transform=`translate(${+e.dataset.x*k+tx}px,${+e.dataset.y*k+ty}px) translate(-50%,calc(-100% - 8px))`);
-  world.querySelectorAll('.gu').forEach(p=>p.classList.toggle('on',!!sel&&gus[p.dataset.i].n===(shown().find(i=>i.id===sel)||{}).gu));
+  world.querySelectorAll('.gu').forEach(p=>{const n=gus[p.dataset.i].n;p.classList.toggle('on',(!!sel&&n===(shown().find(i=>i.id===sel)||{}).gu)||n===qGu)});
 }
 ov.innerHTML=gus.map(g=>`<span class="gl" data-x="${g.c[0]}" data-y="${g.c[1]}">${esc(g.n)}</span>`).join('');
 
@@ -308,8 +308,11 @@ function placeAt(lo,la){
 
 /* list */
 document.querySelectorAll('.ch button').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('.ch button').forEach(x=>x.setAttribute('aria-pressed',x===b));render()});
-$('#q').addEventListener('input',e=>{q=e.target.value.trim().toLowerCase();render()});
-$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const f=shown().filter(passes)[0];if(f)select(f.id)}});
+let qGu='';
+const guFor=t=>{t=t.replace(/\s/g,'');if(t.length<2)return '';const ex=gus.find(g=>g.n===t||g.n===t+'구');if(ex)return ex.n;const m=gus.filter(g=>g.n.startsWith(t));return m.length===1?m[0].n:''};
+function zoomGu(n){const g=gus.find(x=>x.n===n);if(!g)return;let b=[1e9,1e9,-1e9,-1e9];g.rings.forEach(r=>r.forEach(([x,y])=>{b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}));fit(b,90);k=clampK(Math.min(k,k0*6));draw()}
+$('#q').addEventListener('input',e=>{const raw=e.target.value.trim();q=raw.toLowerCase();const g=guFor(raw);if(g&&g!==qGu)zoomGu(g);qGu=g;render()});
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const f=shown().filter(passes)[0];if(f)select(f.id,true);else if(qGu)zoomGu(qGu)}});
 function renderList(){
   const all=shown();all.forEach(i=>{if(!i.gu)i.gu=guOf(i.lon,i.lat)});
   $('#exNote').hidden=!!real().length;
@@ -318,7 +321,7 @@ function renderList(){
   const arr=all.filter(passes).sort((a,b)=>(b.visitDate||'').localeCompare(a.visitDate||'')||a.name.localeCompare(b.name,'ko'));
   $('#list').innerHTML=arr.length?arr.map(it=>{const p=(it.photos||[])[0],u=(it.units||[])[0],a=avg(it);
     return `<li class="it" tabindex="0" data-id="${esc(it.id)}">${p?`<img src="${esc(p.url)}" alt="">`:'<span class="np">사진</span>'}<div><h3>${esc(nm(it))}</h3><p>${esc(it.gu)}${it.visited&&it.visitDate?' · '+esc(it.visitDate.slice(5).replace('-','/'))+' 방문':''}${u&&+u.sale?` · ${esc(u.area)}㎡ <span class="s">${won(u.sale)}</span>`:''}</p><div class="bd">${it.visited?'<span class="b ok">임장 완료</span>':'<span class="b todo">가볼 곳</span>'}${it.fav?'<span class="b fav">관심</span>':''}${it.ex?'<span class="b sx">예시</span>':''}</div></div><div class="sc">${a?a.toFixed(1):'–'}<small>점수</small></div></li>`}).join('')
-    :`<li class="empty">${q||filter!=='all'?'조건에 맞는 단지가 없어요.':'지도에서 ‘+ 단지 찍기’로 첫 관심단지를 추가해 보세요.'}</li>`;
+    :`<li class="empty">${qGu&&filter==='all'?`${esc(qGu)}에 저장한 관심단지가 아직 없어요. 지도를 ${esc(qGu)}로 옮겼으니 ‘+ 단지 찍기’로 추가해 보세요.`:q||filter!=='all'?'조건에 맞는 단지가 없어요.':'지도에서 ‘+ 단지 찍기’로 첫 관심단지를 추가해 보세요.'}</li>`;
 }
 $('#list').addEventListener('click',e=>{const li=e.target.closest('.it');if(li)select(li.dataset.id,true)});
 $('#list').addEventListener('keydown',e=>{const li=e.target.closest('.it');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(li.dataset.id,true)}});
