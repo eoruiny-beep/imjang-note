@@ -42,3 +42,6 @@ export const normName = (s: string) =>
     .replace(/\(.*?\)/g, "")
     .replace(/아파트|apt|단지/g, "")
     .replace(/[\s·.\-_,]/g, "");
+
+/** 화면 표시용 단지명 (비어 있으면 대신 보여 줄 이름) */
+export const displayName = (name: string | null | undefined) => (name ?? "").trim() || "이름 없는 단지";

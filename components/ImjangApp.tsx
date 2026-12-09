@@ -5,7 +5,7 @@ import ComplexDetail from "./ComplexDetail";
 import AddSheet from "./AddSheet";
 import { useComplexes } from "@/lib/useComplexes";
 import type { PlaceHit, Region } from "@/lib/types";
-import { avgScore, eok } from "@/lib/format";
+import { avgScore, displayName, eok } from "@/lib/format";
 
 type Filter = "all" | "fav" | "vis" | "todo";
 type Pick = null | "add" | "move";
@@ -183,7 +183,7 @@ export default function ImjangApp({ userId, email }: { userId: string; email: st
                   <li key={c.id} className="it" tabIndex={0} onClick={() => select(c.id, true)} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), select(c.id, true))}>
                     {thumbs[c.id] ? <img src={thumbs[c.id]} alt="" /> : <span className="np">사진</span>}
                     <div>
-                      <h3>{c.name}</h3>
+                      <h3>{displayName(c.name)}</h3>
                       <p>{c.dong || ""}{c.visited && c.visit_date ? ` · ${c.visit_date.slice(5).replace("-", "/")} 방문` : ""}{u && parseFloat(u.sale) > 0 ? <> · {u.area}㎡ <span className="s">{eok(u.sale)}</span></> : null}</p>
                       <div className="bd">
                         {c.visited ? <span className="b ok">임장 완료</span> : <span className="b todo">가볼 곳</span>}

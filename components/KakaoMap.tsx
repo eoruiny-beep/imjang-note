@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { Complex } from "@/lib/types";
-import { eok, jeonseRate } from "@/lib/format";
+import { displayName, eok, jeonseRate } from "@/lib/format";
 
 declare global {
   interface Window {
@@ -57,7 +57,7 @@ function el(tag: string, cls?: string, text?: string) {
 function markerNode(c: Complex, full: boolean, mode: Props["mode"], thumb: string | undefined, selected: boolean) {
   const root = el("div", `mk${selected ? " sel" : ""}`);
   root.setAttribute("role", "button");
-  root.setAttribute("aria-label", c.name);
+  root.setAttribute("aria-label", displayName(c.name));
   if (mode === "photo") {
     const card = el("div", "ph");
     if (thumb) {
@@ -66,14 +66,14 @@ function markerNode(c: Complex, full: boolean, mode: Props["mode"], thumb: strin
       img.alt = "";
       card.append(img);
     } else card.append(el("b", "", "사진 없음"));
-    card.append(el("span", "", (c.visited ? "✓ " : "") + c.name));
+    card.append(el("span", "", (c.visited ? "✓ " : "") + displayName(c.name)));
     root.append(card);
     return root;
   }
   const u = c.units?.[0];
   if (!full && !selected) {
     const pill = el("div", "pill");
-    pill.append(c.visited ? el("span", "ck", "✓") : el("i"), el("span", "", c.name));
+    pill.append(c.visited ? el("span", "ck", "✓") : el("i"), el("span", "", displayName(c.name)));
     if (u && parseFloat(u.sale) > 0) pill.append(el("span", "s", eok(u.sale)));
     root.append(pill);
     return root;
@@ -81,7 +81,7 @@ function markerNode(c: Complex, full: boolean, mode: Props["mode"], thumb: strin
   const box = el("div", "box");
   const hd = el("div", "hd");
   hd.append(el("span", "", `${c.year || "–"}년 · ${c.households ? Number(c.households).toLocaleString("ko-KR") + "세대" : "–"}`), el("span", "", c.fav ? "★" : ""));
-  const nm = el("div", "nm", c.name);
+  const nm = el("div", "nm", displayName(c.name));
   if (c.visited) nm.append(el("span", "ck", "✓"));
   box.append(hd, nm);
   const rows = (c.units || []).slice(0, 3);
