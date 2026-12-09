@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>류리의 임장노트</title>
-<meta name="claude:search" content="류리의 임장노트. 화면 가득한 지도 위에 반투명 글래스 패널을 띄운 데이터 서비스 스타일의, 서울 지도 위에 관심 아파트 단지를 찍고 평형별 매매·전세 호가, 전세가율, 방문일, 항목별 별점 체크리스트, 메모와 현장 사진을 기록하는 부동산 임장 기록 웹앱. 지도는 구 경계 위에 시세박스나 사진 핀으로 단지를 보여 주고, 오른쪽 패널에서 단지 목록과 상세 기록을 편집한다. 임장 지도, 부동산 답사 노트, 관심단지 관리 도구.">
+<meta name="claude:search" content="류리의 임장노트. 단지명으로 검색해 관심단지를 추가할 수 있다. 화면 가득한 지도 위에 반투명 글래스 패널을 띄운 데이터 서비스 스타일의, 서울 지도 위에 관심 아파트 단지를 찍고 평형별 매매·전세 호가, 전세가율, 방문일, 항목별 별점 체크리스트, 메모와 현장 사진을 기록하는 부동산 임장 기록 웹앱. 지도는 구 경계 위에 시세박스나 사진 핀으로 단지를 보여 주고, 오른쪽 패널에서 단지 목록과 상세 기록을 편집한다. 임장 지도, 부동산 답사 노트, 관심단지 관리 도구.">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.css">
 <style>
 /* VOICE everyday data service in the BCFBP style: airy, glassy, precise
@@ -121,6 +121,13 @@ h1{font-size:24px;line-height:1.5;margin:0;font-weight:700}
 .sc small{display:block;font-size:11px;color:var(--sub);font-weight:500}
 .ex{margin:0 20px 4px;font-size:12px;color:var(--ink2);background:var(--lav);border-radius:12px;padding:10px 12px}
 .empty{padding:28px 12px;color:var(--sub);font-size:14px;background:var(--card);border-radius:16px}
+.ext{padding:0 12px 20px}
+.ext h4{margin:4px 8px 8px;font-size:14px;font-weight:600;color:var(--ink2)}
+.ext ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ext button{width:100%;text-align:left;border:1px solid transparent;background:var(--card);border-radius:12px;padding:10px 14px;display:grid;gap:2px;box-shadow:var(--sh3);color:var(--ink)}
+.ext button:hover,.ext button:focus-visible{border-color:var(--pri)}
+.ext b{font-size:15px;font-weight:600}.ext span{font-size:13px;color:var(--ink2)}.ext small{font-size:11px;color:var(--sub)}
+.ext p{margin:6px 8px;font-size:12px;color:var(--sub)}
 @media(max-width:760px){.pn{position:relative;left:auto;top:auto;bottom:auto;width:auto;margin-top:-20px;border-radius:20px 20px 0 0;overflow:visible;background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
 </style>
 <aside class="pn gls" id="pn">
@@ -131,12 +138,13 @@ h1{font-size:24px;line-height:1.5;margin:0;font-weight:700}
       <p class="sub" id="saveMode">기록을 불러오는 중…</p>
       <div class="kp"><div><b id="kFav">0</b><span>관심단지</span></div><div><b id="kVis">0</b><span>임장 완료</span></div><div><b id="kAvg">–</b><span>평균 점수</span></div></div>
     </div>
-    <div class="sr"><input class="in" id="q" type="search" placeholder="내 단지 이름 또는 구 이름 (예: 송파구)" aria-label="단지 검색"></div>
+    <div class="sr"><input class="in" id="q" type="search" placeholder="단지명 또는 구 이름 (예: 힐스테이트 세운)" aria-label="단지 검색"></div>
     <div class="ch" role="group" aria-label="목록 필터">
       <button data-f="all" aria-pressed="true">전체</button><button data-f="fav" aria-pressed="false">★ 관심</button><button data-f="vis" aria-pressed="false">✓ 임장 완료</button><button data-f="todo" aria-pressed="false">가볼 곳</button>
     </div>
     <p class="ex" id="exNote" hidden>예시 단지예요. 호가·점수는 예시 값이고, 첫 단지를 저장하면 예시는 사라져요.</p>
     <ul class="li" id="list"></ul>
+    <div class="ext" id="ext" hidden><h4>새 단지 검색 결과 · 누르면 관심단지로 추가돼요</h4><ul id="extList"></ul><p id="extNote"></p></div>
   </div>
 
 <style>
@@ -311,7 +319,36 @@ document.querySelectorAll('.ch button').forEach(b=>b.onclick=()=>{filter=b.datas
 let qGu='';
 const guFor=t=>{t=t.replace(/\s/g,'');if(t.length<2)return '';const ex=gus.find(g=>g.n===t||g.n===t+'구');if(ex)return ex.n;const m=gus.filter(g=>g.n.startsWith(t));return m.length===1?m[0].n:''};
 function zoomGu(n){const g=gus.find(x=>x.n===n);if(!g)return;let b=[1e9,1e9,-1e9,-1e9];g.rings.forEach(r=>r.forEach(([x,y])=>{b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}));fit(b,90);k=clampK(Math.min(k,k0*6));draw()}
-$('#q').addEventListener('input',e=>{const raw=e.target.value.trim();q=raw.toLowerCase();const g=guFor(raw);if(g&&g!==qGu)zoomGu(g);qGu=g;render()});
+$('#q').addEventListener('input',e=>{const raw=e.target.value.trim();q=raw.toLowerCase();const g=guFor(raw);if(g&&g!==qGu)zoomGu(g);qGu=g;render();extSearch()});
+/* 카카오 장소검색: 등록된 도메인(GitHub Pages)에서만 동작, 다른 곳에서는 조용히 꺼짐 */
+const KAKAO_JS_KEY='071f0c2ed846a34e0aec7595e48fedaa';
+let places=null,extTimer=0,extHits=[];
+try{const ks=document.createElement('script');ks.src='https://dapi.kakao.com/v2/maps/sdk.js?appkey='+KAKAO_JS_KEY+'&autoload=false&libraries=services';ks.onload=()=>{try{kakao.maps.load(()=>{places=new kakao.maps.services.Places();extSearch()})}catch(e){}};document.head.appendChild(ks)}catch(e){}
+function extSearch(){
+  clearTimeout(extTimer);
+  const term=$('#q').value.trim(),box=$('#ext');
+  const isGu=!!qGu&&term.replace(/\s/g,'').length<=qGu.length;
+  if(!places||term.length<2||isGu){box.hidden=true;return}
+  extTimer=setTimeout(()=>places.keywordSearch(term,(data,st)=>{
+    if($('#q').value.trim()!==term)return;
+    const ok=st===kakao.maps.services.Status.OK?data:[];
+    const seoul=ok.filter(d=>(d.address_name||'').startsWith('서울'));
+    const home=d=>/아파트|주거시설|오피스텔/.test(d.category_name||'');
+    extHits=[...seoul.filter(home),...seoul.filter(d=>!home(d))].slice(0,8);
+    $('#extList').innerHTML=extHits.map((h,i)=>`<li><button data-x="${i}"><b>${esc(h.place_name)}</b><span>${esc(h.road_address_name||h.address_name)}</span><small>${esc((h.category_name||'').split(' > ').slice(-2).join(' · '))}</small></button></li>`).join('');
+    $('#extNote').textContent=!extHits.length?(ok.length?'서울 밖 결과만 있어요. 지도가 서울만 그려져 있어 서울 단지만 추가할 수 있어요.':'검색 결과가 없어요.'):(ok.length>seoul.length?'지도에 있는 서울 단지만 보여 드려요.':'');
+    box.hidden=false;
+  },{size:15}),300);
+}
+$('#extList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-x]');if(!b)return;const h=extHits[+b.dataset.x];if(!h)return;
+  const lon=+h.x,lat=+h.y;
+  const dup=real().find(i=>i.name===h.place_name&&Math.abs(i.lat-lat)<.001&&Math.abs(i.lon-lon)<.001);
+  $('#q').value='';q='';qGu='';$('#ext').hidden=true;
+  if(dup){select(dup.id,true);return}
+  const it={id:uid(),name:h.place_name,lat,lon,gu:((h.address_name||'').split(' ')[1]||'').endsWith('구')?(h.address_name||'').split(' ')[1]:guOf(lon,lat),year:'',hh:'',fav:1,visited:0,visitDate:'',units:[{area:'84',sale:'',jeon:''}],scores:{},memo:'',photos:[]};
+  save(it);select(it.id,true);
+});
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){const f=shown().filter(passes)[0];if(f)select(f.id,true);else if(qGu)zoomGu(qGu)}});
 function renderList(){
   const all=shown();all.forEach(i=>{if(!i.gu)i.gu=guOf(i.lon,i.lat)});
@@ -321,7 +358,7 @@ function renderList(){
   const arr=all.filter(passes).sort((a,b)=>(b.visitDate||'').localeCompare(a.visitDate||'')||a.name.localeCompare(b.name,'ko'));
   $('#list').innerHTML=arr.length?arr.map(it=>{const p=(it.photos||[])[0],u=(it.units||[])[0],a=avg(it);
     return `<li class="it" tabindex="0" data-id="${esc(it.id)}">${p?`<img src="${esc(p.url)}" alt="">`:'<span class="np">사진</span>'}<div><h3>${esc(nm(it))}</h3><p>${esc(it.gu)}${it.visited&&it.visitDate?' · '+esc(it.visitDate.slice(5).replace('-','/'))+' 방문':''}${u&&+u.sale?` · ${esc(u.area)}㎡ <span class="s">${won(u.sale)}</span>`:''}</p><div class="bd">${it.visited?'<span class="b ok">임장 완료</span>':'<span class="b todo">가볼 곳</span>'}${it.fav?'<span class="b fav">관심</span>':''}${it.ex?'<span class="b sx">예시</span>':''}</div></div><div class="sc">${a?a.toFixed(1):'–'}<small>점수</small></div></li>`}).join('')
-    :`<li class="empty">${qGu&&filter==='all'?`${esc(qGu)}에 저장한 관심단지가 아직 없어요. 지도를 ${esc(qGu)}로 옮겼으니 ‘+ 단지 찍기’로 추가해 보세요.`:q||filter!=='all'?'조건에 맞는 단지가 없어요.':'지도에서 ‘+ 단지 찍기’로 첫 관심단지를 추가해 보세요.'}</li>`;
+    :`<li class="empty">${qGu&&filter==='all'?`${esc(qGu)}에 저장한 관심단지가 아직 없어요. 지도를 ${esc(qGu)}로 옮겼으니 ‘+ 단지 찍기’로 추가해 보세요.`:q&&filter==='all'?(places?'내 목록에는 없어요. 아래 검색 결과에서 골라 추가하세요.':'내 목록에는 없어요. 새 단지를 이름으로 찾는 기능은 eoruiny-beep.github.io/imjang-note 에서 쓸 수 있어요.'):q||filter!=='all'?'조건에 맞는 단지가 없어요.':'검색창에 단지명을 넣거나 ‘+ 단지 찍기’로 첫 관심단지를 추가해 보세요.'}</li>`;
 }
 $('#list').addEventListener('click',e=>{const li=e.target.closest('.it');if(li)select(li.dataset.id,true)});
 $('#list').addEventListener('keydown',e=>{const li=e.target.closest('.it');if(li&&(e.key==='Enter'||e.key===' ')){e.preventDefault();select(li.dataset.id,true)}});
