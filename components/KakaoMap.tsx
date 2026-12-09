@@ -54,8 +54,34 @@ function el(tag: string, cls?: string, text?: string) {
   return e;
 }
 
+/** 정확한 위치를 찍는 핀. 끝(아래 꼭짓점)이 단지 좌표에 닿음 */
+function pinNode() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 30 38");
+  svg.setAttribute("class", "pin");
+  svg.setAttribute("aria-hidden", "true");
+  const body = document.createElementNS(ns, "path");
+  body.setAttribute("d", "M15 37C15 37 2 23.6 2 14a13 13 0 0 1 26 0c0 9.6-13 23-13 23z");
+  body.setAttribute("stroke", "#fff");
+  body.setAttribute("stroke-width", "2");
+  const dot = document.createElementNS(ns, "circle");
+  dot.setAttribute("cx", "15");
+  dot.setAttribute("cy", "14");
+  dot.setAttribute("r", "5");
+  dot.setAttribute("fill", "#fff");
+  svg.append(body, dot);
+  return svg;
+}
+
 function markerNode(c: Complex, full: boolean, mode: Props["mode"], thumb: string | undefined, selected: boolean) {
-  const root = el("div", `mk${selected ? " sel" : ""}`);
+  const root = buildCard(c, full, mode, thumb, selected);
+  root.append(pinNode());
+  return root;
+}
+
+function buildCard(c: Complex, full: boolean, mode: Props["mode"], thumb: string | undefined, selected: boolean) {
+  const root = el("div", `mk${selected ? " sel" : ""}${c.visited ? " done" : ""}`);
   root.setAttribute("role", "button");
   root.setAttribute("aria-label", displayName(c.name));
   if (mode === "photo") {
