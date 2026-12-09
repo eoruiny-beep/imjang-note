@@ -111,7 +111,9 @@ function buildCard(c: Complex, full: boolean, mode: Props["mode"], thumb: string
     return root;
   }
   const box = el("div", "box");
-  const meta = [c.year ? `${c.year}년` : "", c.households ? `${Number(c.households).toLocaleString("ko-KR")}세대` : ""].filter(Boolean).join(" · ");
+  const year = sum?.year || c.year;
+  const hh = sum?.households || (c.households ? Number(c.households) : 0);
+  const meta = [year ? `${year}년` : "", hh ? `${hh.toLocaleString("ko-KR")}세대` : ""].filter(Boolean).join(" · ");
   if (meta || c.fav) {
     const hd = el("div", "hd");
     hd.append(el("span", "", meta), el("span", "", c.fav ? "★" : ""));

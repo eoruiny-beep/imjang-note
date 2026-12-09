@@ -49,6 +49,7 @@ export type Trade = {
   date: string; // YYYY-MM-DD
   canceled: boolean;
   dealType: string; // 중개거래 / 직거래
+  buildYear?: string;
 };
 
 export type Rent = {

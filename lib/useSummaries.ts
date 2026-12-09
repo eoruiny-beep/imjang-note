@@ -4,11 +4,11 @@ import type { Complex } from "./types";
 import type { Summary } from "./molit";
 
 const TTL = 1000 * 60 * 60 * 12; // 12시간
-const keyOf = (c: Complex) => `${c.lawd_cd}|${c.dong ?? ""}|${c.molit_name || c.name}`;
+const keyOf = (c: Complex) => `${c.lawd_cd}|${c.dong ?? ""}|${c.molit_name || c.name}|${c.lat.toFixed(4)},${c.lng.toFixed(4)}`;
 
 function readCache(k: string): Summary | null {
   try {
-    const raw = localStorage.getItem("sum:" + k);
+    const raw = localStorage.getItem("sum2:" + k);
     if (!raw) return null;
     const { t, s } = JSON.parse(raw) as { t: number; s: Summary };
     return Date.now() - t < TTL ? s : null;
@@ -18,7 +18,7 @@ function readCache(k: string): Summary | null {
 }
 function writeCache(k: string, s: Summary) {
   try {
-    localStorage.setItem("sum:" + k, JSON.stringify({ t: Date.now(), s }));
+    localStorage.setItem("sum2:" + k, JSON.stringify({ t: Date.now(), s }));
   } catch {}
 }
 
@@ -45,7 +45,7 @@ export function useSummaries(items: Complex[]) {
         const job = todo.shift()!;
         inflight.current.add(job.k);
         try {
-          const q = new URLSearchParams({ lawd: job.c.lawd_cd!, dong: job.c.dong ?? "", name: job.c.molit_name || job.c.name });
+          const q = new URLSearchParams({ lawd: job.c.lawd_cd!, dong: job.c.dong ?? "", name: job.c.molit_name || job.c.name, lat: String(job.c.lat), lng: String(job.c.lng) });
           const r = await fetch(`/api/summary?${q}`);
           if (r.ok) {
             const s = (await r.json()) as Summary;

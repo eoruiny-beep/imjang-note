@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/supabase/server";
-import { fetchAll, summarize } from "@/lib/molit";
+import { fetchAll, fetchKapt, summarize } from "@/lib/molit";
 
 /**
  * 지도 시세박스용 요약: 최근 6개월 평형별 최근 매매·전세.
@@ -17,10 +17,32 @@ export async function GET(req: Request) {
   const key = process.env.MOLIT_SERVICE_KEY;
   if (!key) return NextResponse.json({ error: "MOLIT_SERVICE_KEY가 설정되지 않았어요" }, { status: 500 });
   try {
-    const { trades, rents } = await fetchAll(key, lawd, 6, dong);
+    const lat = sp.get("lat");
+    const lng = sp.get("lng");
+    const [{ trades, rents }, bjd] = await Promise.all([fetchAll(key, lawd, 6, dong), bjdCodeOf(lat, lng)]);
     const s = summarize(trades, rents, name);
+    const k = bjd ? await fetchKapt(key, bjd, name) : null;
+    if (k?.households) s.households = k.households;
+    if (k?.year) s.year = k.year;
     return NextResponse.json(s, { headers: { "Cache-Control": "private, max-age=3600" } });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 502 });
+  }
+}
+
+/** 좌표 → 법정동 코드 10자리 (카카오) */
+async function bjdCodeOf(lat: string | null, lng: string | null): Promise<string | null> {
+  const key = process.env.KAKAO_REST_KEY;
+  if (!key || !lat || !lng) return null;
+  try {
+    const r = await fetch(`https://dapi.kakao.com/v2/local/geo/coord2regioncode.json?x=${lng}&y=${lat}`, {
+      headers: { Authorization: `KakaoAK ${key}` },
+      next: { revalidate: 60 * 60 * 24 * 30 },
+    });
+    if (!r.ok) return null;
+    const j = (await r.json()) as { documents: { region_type: string; code: string }[] };
+    return j.documents.find((d) => d.region_type === "B")?.code ?? null;
+  } catch {
+    return null;
   }
 }

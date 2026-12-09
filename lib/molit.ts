@@ -51,6 +51,7 @@ export function toTrade(r: Raw): Trade {
     date: ymd(r.dealYear, r.dealMonth, r.dealDay),
     canceled: str(r.cdealType) === "O",
     dealType: str(r.dealingGbn),
+    buildYear: str(r.buildYear),
   };
 }
 
@@ -110,7 +111,7 @@ export function rankNames(names: string[], target: string): string[] {
 }
 
 export type SummaryRow = { area: number; sale?: number; saleDate?: string; jeon?: number; jeonDate?: string; n: number };
-export type Summary = { name: string; rows: SummaryRow[]; error?: string };
+export type Summary = { name: string; rows: SummaryRow[]; year?: string; households?: number; error?: string };
 
 /** 한 단지의 평형별 최근 매매·전세 (거래 많은 평형 3개까지, 면적 순) */
 export function summarize(trades: Trade[], rents: Rent[], want: string): Summary {
@@ -132,7 +133,8 @@ export function summarize(trades: Trade[], rents: Rent[], want: string): Summary
     if (r.jeon === undefined) { r.jeon = x.deposit; r.jeonDate = x.date; }
   });
   const rows = [...map.values()].sort((a, b) => b.n - a.n).slice(0, 3).sort((a, b) => a.area - b.area);
-  return { name, rows };
+  const year = t.find((x) => x.buildYear)?.buildYear || undefined;
+  return { name, rows, year };
 }
 
 /** 아파트 + 오피스텔 최근 n개월 거래를 한 번에. 오피스텔 API 오류(미신청 등)는 무시 */
@@ -145,4 +147,49 @@ export async function fetchAll(key: string, lawd: string, months: number, dong: 
   const trades = [...at, ...ot].map(toTrade).filter(inDong).sort((a, b) => b.date.localeCompare(a.date));
   const rents = [...ar, ...or].map(toRent).filter(inDong).sort((a, b) => b.date.localeCompare(a.date));
   return { trades, rents, months: yms };
+}
+
+/* ── 공동주택 관리정보(K-apt): 세대수·사용승인일 ── */
+export const KAPT_LIST_URL = "https://apis.data.go.kr/1613000/AptListService4/getLegaldongAptList4";
+export const KAPT_BASIC_URL = "https://apis.data.go.kr/1613000/AptBasisInfoServiceV5/getAphusBassInfoV5";
+
+/** JSON 또는 XML 응답에서 item 목록을 꺼냄 */
+function itemsOf(text: string): Raw[] {
+  let body: Raw | undefined;
+  try {
+    const j = JSON.parse(text) as Raw;
+    body = ((j.response as Raw | undefined)?.body ?? (j.body as Raw | undefined)) as Raw | undefined;
+  } catch {
+    const doc = parser.parse(text) as Raw;
+    body = ((doc.response as Raw | undefined)?.body) as Raw | undefined;
+  }
+  if (!body) return [];
+  const raw = (body.items as Raw | Raw[] | undefined) ?? (body.item as Raw | undefined);
+  const inner = raw && !Array.isArray(raw) && (raw as Raw).item !== undefined ? (raw as Raw).item : raw;
+  return Array.isArray(inner) ? (inner as Raw[]) : inner ? [inner as Raw] : [];
+}
+
+/** 법정동 코드(10자리) + 단지명으로 세대수·준공연도 찾기. 신청 전이거나 못 찾으면 null */
+export async function fetchKapt(key: string, bjdCode: string, name: string): Promise<{ households?: number; year?: string } | null> {
+  try {
+    const q = new URLSearchParams({ serviceKey: key, bjdCode, pageNo: "1", numOfRows: "200", _type: "json" });
+    const r = await fetch(`${KAPT_LIST_URL}?${q}`, { next: { revalidate: 60 * 60 * 24 * 7 } });
+    if (!r.ok) return null;
+    const list = itemsOf(await r.text()).map((x) => ({ code: str(x.kaptCode), name: str(x.kaptName) })).filter((x) => x.code);
+    if (!list.length) return null;
+    const best = rankNames(list.map((x) => x.name), name)[0];
+    const a = normName(best ?? ""), b = normName(name);
+    if (!best || !(a.includes(b) || b.includes(a) || [...new Set(a)].filter((c) => b.includes(c)).length >= Math.min(a.length, b.length) * 0.6)) return null;
+    const code = list.find((x) => x.name === best)!.code;
+    const q2 = new URLSearchParams({ serviceKey: key, kaptCode: code, _type: "json" });
+    const r2 = await fetch(`${KAPT_BASIC_URL}?${q2}`, { next: { revalidate: 60 * 60 * 24 * 7 } });
+    if (!r2.ok) return null;
+    const it = itemsOf(await r2.text())[0];
+    if (!it) return null;
+    const households = num(it.kaptdaCnt) || undefined;
+    const used = str(it.kaptUsedate);
+    return { households, year: /^\d{4}/.test(used) ? used.slice(0, 4) : undefined };
+  } catch {
+    return null;
+  }
 }

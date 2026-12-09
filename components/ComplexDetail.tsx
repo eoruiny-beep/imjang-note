@@ -4,9 +4,11 @@ import type { Complex, Photo, Unit } from "@/lib/types";
 import { SCORE_CATS } from "@/lib/types";
 import { avgScore, jeonseRate, numOnly, today } from "@/lib/format";
 import TradePanel from "./TradePanel";
+import type { Summary } from "@/lib/molit";
 
 type Props = {
   c: Complex;
+  info?: Summary;
   photos: Photo[];
   save: string;
   onBack: () => void;
@@ -19,7 +21,7 @@ type Props = {
 
 const saveLabel: Record<string, string> = { idle: "자동 저장", saving: "저장 중…", saved: "저장됨", error: "저장 실패 · 연결을 확인해 주세요" };
 
-export default function ComplexDetail({ c, photos, save, onBack, onChange, onMove, onDelete, onAddPhotos, onRemovePhoto }: Props) {
+export default function ComplexDetail({ c, info, photos, save, onBack, onChange, onMove, onDelete, onAddPhotos, onRemovePhoto }: Props) {
   const [arm, setArm] = useState(false);
   const [uploading, setUploading] = useState("");
   const [big, setBig] = useState<string | null>(null);
@@ -64,12 +66,12 @@ export default function ComplexDetail({ c, photos, save, onBack, onChange, onMov
       </section>
 
       <section className="card sec">
-        <h2>단지 정보</h2>
-        <div className="g2">
-          <label className="f">준공연도<input className="in" id="fYear" inputMode="numeric" value={c.year ?? ""} placeholder="예: 2018" onChange={(e) => onChange({ year: numOnly(e.target.value) })} /></label>
-          <label className="f">세대수<input className="in" id="fHh" inputMode="numeric" value={c.households ?? ""} placeholder="예: 1200" onChange={(e) => onChange({ households: numOnly(e.target.value) })} /></label>
-          <label className="f">방문일<input className="in" id="fDate" type="date" value={c.visit_date ?? ""} onChange={(e) => onChange({ visit_date: e.target.value || null, visited: e.target.value ? true : c.visited })} /></label>
-        </div>
+        <h2>단지 정보 <small>공공데이터 자동</small></h2>
+        <dl className="facts">
+          <div><dt>준공</dt><dd>{info?.year || c.year ? `${info?.year || c.year}년` : info ? "정보 없음" : "불러오는 중…"}</dd></div>
+          <div><dt>세대수</dt><dd>{info?.households ? `${info.households.toLocaleString("ko-KR")}세대` : c.households ? `${Number(c.households).toLocaleString("ko-KR")}세대` : info ? "정보 없음" : "불러오는 중…"}</dd></div>
+        </dl>
+        <label className="f">방문일<input className="in" id="fDate" type="date" value={c.visit_date ?? ""} onChange={(e) => onChange({ visit_date: e.target.value || null, visited: e.target.value ? true : c.visited })} /></label>
       </section>
 
       <section className="card sec">

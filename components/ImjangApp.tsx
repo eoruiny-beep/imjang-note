@@ -129,6 +129,7 @@ export default function ImjangApp({ userId, email }: { userId: string; email: st
           <ComplexDetail
             key={cur.id}
             c={cur}
+            info={summaries[cur.id]}
             photos={photos.filter((p) => p.complex_id === cur.id)}
             save={data.save}
             onBack={() => setSel(null)}

@@ -179,3 +179,7 @@ select.in{appearance:none;background:var(--card) url("data:image/svg+xml,%3Csvg 
 .login .code{letter-spacing:.3em;font-size:20px;text-align:center}
 .msg{font-size:14px;color:var(--ink2);margin:14px 0 0}
 @media(max-width:760px){.me-btn{right:12px;bottom:32px}.toast{top:76px}.hint{left:50%}.sheet-dim{place-items:end center;padding:0}.sheet{border-radius:20px 20px 0 0;max-height:85svh}}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 14px}
+.facts div{background:var(--soft);border-radius:12px;padding:10px 14px}
+.facts dt{font-size:12px;color:var(--sub)}
+.facts dd{margin:2px 0 0;font-size:16px;font-weight:600}

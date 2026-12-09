@@ -75,3 +75,20 @@ describe("시세박스 요약", () => {
     expect(summarize([], [], "아무단지").rows).toEqual([]);
   });
 });
+
+import { vi } from "vitest";
+import { fetchKapt } from "@/lib/molit";
+describe("K-apt 세대수·준공연도", () => {
+  it("법정동 단지 목록에서 이름이 맞는 단지를 찾아 세대수와 사용승인 연도를 돌려준다", async () => {
+    const list = { response: { header: { resultCode: "00" }, body: { items: [{ kaptCode: "A1", kaptName: "세운푸르지오헤리시티" }, { kaptCode: "A2", kaptName: "힐스테이트세운센트럴1단지" }], totalCount: 2 } } };
+    const basic = { response: { header: { resultCode: "00" }, body: { item: { kaptCode: "A2", kaptName: "힐스테이트세운센트럴1단지", kaptdaCnt: "998", kaptUsedate: "20230428" } } } };
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => new Response(JSON.stringify(String(u).includes("AptListService4") ? list : basic))));
+    expect(await fetchKapt("k", "1114013800", "힐스테이트세운센트럴1단지아파트")).toEqual({ households: 998, year: "2023" });
+    vi.unstubAllGlobals();
+  });
+  it("비슷한 이름이 없거나 API 오류면 null", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("err", { status: 500 })));
+    expect(await fetchKapt("k", "1114013800", "아무단지")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});
