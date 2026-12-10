@@ -19,6 +19,7 @@
 ### 1. Supabase 프로젝트
 1. supabase.com 가입 → **New project** (Region: Northeast Asia (Seoul)).
 2. 왼쪽 **SQL Editor → New query**에 `supabase/schema.sql` 내용을 통째로 붙여넣고 **Run**. 표 2개(complexes, photos), 보안 규칙, 사진 저장소(photos 버킷)가 만들어집니다.
+   이어서 새 쿼리에 `supabase/friends.sql` 도 붙여넣고 **Run** 하세요. 친구와 지도 같이 보기(공유 코드·친구 목록·친구 기록 읽기 권한)가 만들어집니다.
 3. **Authentication → Sign In / Providers**
    - *Allow new users to sign up* 은 켜 둡니다. 이메일 코드만 받으면 누구나 가입해 쓸 수 있고, 기록은 각자 자기 것만 보입니다.
    - 나중에 지인만 쓰게 하려면 이 옵션을 끄고 `app/login/page.tsx`의 `shouldCreateUser`를 `false`로 바꾼 뒤, 사용할 사람은 Users → Add user → Create new user(Auto Confirm 체크)로 추가합니다.
@@ -93,6 +94,7 @@ lib/
   molit.ts               실거래가 API 호출·XML 해석
   useComplexes.ts        Supabase 읽기/저장/사진
 supabase/schema.sql      DB·보안·저장소 설정
+supabase/friends.sql     친구 지도 공유(서로 보기만) 설정
 docs/index.html          GitHub Pages용 프로토타입 (단일 HTML)
 tests/molit.test.ts      실거래가 파서 테스트 (npm test)
 ```

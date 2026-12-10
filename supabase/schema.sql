@@ -1,6 +1,7 @@
 -- 임장노트 데이터베이스 설정
 -- Supabase 대시보드 → SQL Editor → New query 에 이 파일 전체를 붙여넣고 Run 하세요.
 -- 여러 번 실행해도 안전하도록 작성했습니다.
+-- 친구와 지도 같이 보기는 이어서 friends.sql 을 실행하세요.
 
 -- 1) 관심단지 + 임장 기록
 create table if not exists public.complexes (

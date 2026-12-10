@@ -30,8 +30,8 @@ export function useComplexes(userId: string) {
   const reload = useCallback(async () => {
     setLoading(true);
     const [c, p] = await Promise.all([
-      sb.from("complexes").select("*").order("created_at", { ascending: true }),
-      sb.from("photos").select("id, complex_id, path").order("created_at", { ascending: true }),
+      sb.from("complexes").select("*").eq("user_id", userId).order("created_at", { ascending: true }),
+      sb.from("photos").select("id, complex_id, path").eq("user_id", userId).order("created_at", { ascending: true }),
     ]);
     if (c.error) {
       setLoadError(c.error.message);
@@ -42,7 +42,7 @@ export function useComplexes(userId: string) {
     setPhotos(await signPhotos((p.data ?? []) as Photo[]));
     setLoadError("");
     setLoading(false);
-  }, [sb, signPhotos]);
+  }, [sb, signPhotos, userId]);
 
   useEffect(() => {
     reload();
