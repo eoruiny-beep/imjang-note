@@ -9,8 +9,9 @@ const TTL = 1000 * 60 * 60 * 12; // 12시간
  * 브라우저에 남은 예전 요약(최대 12시간)과 HTTP 캐시(최대 1시간)를 한 번에 버리게 함.
  * 5: 빌라(연립·다세대) 지원, 엉뚱한 단지 매칭 방지, 준공연도 24개월까지
  * 6: 주상복합의 아파트·오피스텔 구분
+ * 7: 오피스텔 자료 반영 (6에서 저장된 "오피스텔 거래 없음" 요약을 버림)
  */
-const VER = 6;
+const VER = 7;
 const PREFIX = `sum${VER}:`;
 const keyOf = (c: Complex) => `${c.lawd_cd}|${c.dong ?? ""}|${c.molit_name || c.name}|${c.lat.toFixed(4)},${c.lng.toFixed(4)}`;
 
@@ -57,7 +58,8 @@ export function useSummaries(items: Complex[]) {
           const r = await fetch(`/api/summary?${q}`);
           if (r.ok) {
             const s = (await r.json()) as Summary;
-            writeCache(job.k, s);
+            // 찾던 종류(예: 오피스텔) 거래가 없어 비워 둔 요약은 저장하지 않음 → 활용신청이 반영되면 바로 다시 불러옴
+            if (!s.wanted) writeCache(job.k, s);
             // alive와 상관없이 반영: 불러오는 도중 목록(items)이 바뀌면 다음 실행은 이 단지를 inflight로 보고 건너뛰므로,
             // 여기서 버리면 캐시에만 남고 화면은 계속 "불러오는 중"이 됨
             setMap((m) => ({ ...m, [job.id]: s }));
