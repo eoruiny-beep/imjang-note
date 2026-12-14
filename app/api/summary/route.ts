@@ -8,6 +8,7 @@ import { bjdCodeOf, jibunOf } from "@/lib/kakao";
  * GET /api/summary?lawd=11140&dong=입정동&name=힐스테이트세운센트럴1단지&lat=..&lng=..
  * 빌라처럼 이름이 흔한 곳은 좌표의 지번으로 같은 건물 거래를 찾음.
  * 국토부 응답은 fetch 캐시(12시간)를 공유하므로 같은 동 단지들은 한 번만 불러옴.
+ * 준공연도를 6개월 거래에서 못 찾으면 24개월로 넓혀 찾음.
  */
 export async function GET(req: Request) {
   if (!(await requireUser())) return NextResponse.json({ error: "로그인이 필요해요" }, { status: 401 });
@@ -28,6 +29,12 @@ export async function GET(req: Request) {
     const k = bjd ? await fetchKapt(key, bjd, name) : null;
     if (k?.households) s.households = k.households;
     if (k?.year) s.year = k.year;
+    // 최근 6개월에 거래가 없어 준공연도를 못 찾았으면 24개월로 넓혀 다시 찾음 (거래가 드문 빌라용)
+    if (!s.year) {
+      const long = await fetchAll(key, lawd, 24, dong);
+      const y = summarize(long.trades, long.rents, name, jibun).year;
+      if (y) s.year = y;
+    }
     return NextResponse.json(s, { headers: { "Cache-Control": "private, max-age=3600" } });
   } catch (e) {
     return NextResponse.json({ error: (e as Error).message }, { status: 502 });

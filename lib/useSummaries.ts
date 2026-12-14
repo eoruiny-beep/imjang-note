@@ -4,12 +4,12 @@ import type { Complex } from "./types";
 import type { Summary } from "./molit";
 
 const TTL = 1000 * 60 * 60 * 12; // 12시간
-// 캐시 키 앞머리 sum3: 연립·다세대 추가와 엉뚱한 단지 매칭 수정 이전(sum2:)에 저장된 요약은 버림
+// 캐시 키 앞머리 sum4: 이전 버전(빌라 미지원·엉뚱한 매칭·준공연도 6개월 한정)에 저장된 요약은 버림
 const keyOf = (c: Complex) => `${c.lawd_cd}|${c.dong ?? ""}|${c.molit_name || c.name}|${c.lat.toFixed(4)},${c.lng.toFixed(4)}`;
 
 function readCache(k: string): Summary | null {
   try {
-    const raw = localStorage.getItem("sum3:" + k);
+    const raw = localStorage.getItem("sum4:" + k);
     if (!raw) return null;
     const { t, s } = JSON.parse(raw) as { t: number; s: Summary };
     return Date.now() - t < TTL ? s : null;
@@ -19,7 +19,7 @@ function readCache(k: string): Summary | null {
 }
 function writeCache(k: string, s: Summary) {
   try {
-    localStorage.setItem("sum3:" + k, JSON.stringify({ t: Date.now(), s }));
+    localStorage.setItem("sum4:" + k, JSON.stringify({ t: Date.now(), s }));
   } catch {}
 }
 

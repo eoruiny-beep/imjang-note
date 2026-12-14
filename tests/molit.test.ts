@@ -149,3 +149,12 @@ describe("연립·다세대(빌라) 실거래", () => {
     expect(none).toEqual({ name: "", rows: [] });
   });
 });
+
+describe("준공연도", () => {
+  it("매매가 없으면 전월세 기록의 건축연도를 쓴다", () => {
+    const R = { name: "강남빌라", dong: "명륜2가", kind: "연립" as const, jibun: "109", area: 84.48, floor: "1", deposit: 15000, monthly: 70, date: "2026-06-30", contractType: "신규", buildYear: "1993" };
+    const s = summarize([], [R], "강남빌라", "109");
+    expect(s.year).toBe("1993");
+    expect(s.rows).toEqual([]);
+  });
+});

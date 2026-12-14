@@ -68,6 +68,7 @@ export type Rent = {
   monthly: number; // 만원
   date: string;
   contractType: string; // 신규 / 갱신
+  buildYear?: string;
 };
 
 export type TradeResponse = {

@@ -81,6 +81,7 @@ export function toRent(r: Raw): Rent {
     monthly: num(r.monthlyRent),
     date: ymd(r.dealYear, r.dealMonth, r.dealDay),
     contractType: str(r.contractType),
+    buildYear: str(r.buildYear),
   };
 }
 
@@ -184,7 +185,8 @@ export function summarize(trades: Trade[], rents: Rent[], want: string, jibun?: 
     if (r.jeon === undefined) { r.jeon = x.deposit; r.jeonDate = x.date; }
   });
   const rows = [...map.values()].sort((a, b) => b.n - a.n).slice(0, 3).sort((a, b) => a.area - b.area);
-  const year = t.find((x) => x.buildYear)?.buildYear || undefined;
+  // 준공연도: 매매에 없으면 전월세(월세 포함) 기록에서
+  const year = [...t, ...rents.filter(mine)].find((x) => x.buildYear)?.buildYear || undefined;
   return { name, rows, year };
 }
 
