@@ -40,9 +40,14 @@ export type PlaceHit = {
 
 export type Region = { lawd_cd: string; dong: string; address: string };
 
+/** 실거래 자료 종류. 연립·다세대는 국토부 응답의 houseType(연립/다세대)을 그대로 씀 */
+export type HouseKind = "아파트" | "오피스텔" | "연립" | "다세대";
+
 export type Trade = {
   name: string;
   dong: string;
+  kind: HouseKind;
+  jibun: string; // 지번 (예: "109", "86-9"). 같은 이름 빌라를 가려내는 데 씀
   area: number; // 전용면적 ㎡
   floor: string;
   price: number; // 만원
@@ -55,6 +60,8 @@ export type Trade = {
 export type Rent = {
   name: string;
   dong: string;
+  kind: HouseKind;
+  jibun: string;
   area: number;
   floor: string;
   deposit: number; // 만원
@@ -63,4 +70,14 @@ export type Rent = {
   contractType: string; // 신규 / 갱신
 };
 
-export type TradeResponse = { trades: Trade[]; rents: Rent[]; names: string[]; months: string[]; error?: string };
+export type TradeResponse = {
+  trades: Trade[];
+  rents: Rent[];
+  names: string[];
+  months: string[];
+  /** 이 단지 좌표의 지번 (카카오 주소 변환) */
+  jibun?: string;
+  /** 활용신청 전이라 건너뛴 자료 (예: "연립·다세대") */
+  skipped?: string[];
+  error?: string;
+};
