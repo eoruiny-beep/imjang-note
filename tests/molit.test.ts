@@ -127,16 +127,16 @@ describe("연립·다세대(빌라) 실거래", () => {
     expect(jibunFromKakao(undefined)).toBe("");
   });
 
-  const rec = (name: string, jibun: string) => ({ name, jibun });
+  const rec = (name: string, jibun: string, kind: "아파트" | "오피스텔" | "연립" | "다세대" = "연립") => ({ name, jibun, kind });
   it("비슷한 이름이 없으면 엉뚱한 단지를 고르지 않는다 (강남빌라 ↔ 아남1)", () => {
-    expect(pickMatch([rec("아남1", "1"), rec("아남2", "2"), rec("어젤리아명륜1", "3")], "강남빌라")).toEqual({ name: "", byJibun: false });
+    expect(pickMatch([rec("아남1", "1", "아파트"), rec("아남2", "2", "아파트"), rec("어젤리아명륜1", "3", "아파트")], "강남빌라")).toEqual({ name: "", byJibun: false });
   });
 
   it("같은 지번 거래가 있으면 이름보다 지번을 따른다", () => {
-    const recs = [rec("강남빌라", "201"), rec("강남빌라트", "109"), rec("아남1", "1")];
-    expect(pickMatch(recs, "강남빌라", "109")).toEqual({ name: "강남빌라트", byJibun: true });
+    const recs = [rec("강남빌라", "201"), rec("강남빌라트", "109"), rec("아남1", "1", "아파트")];
+    expect(pickMatch(recs, "강남빌라", "109")).toMatchObject({ name: "강남빌라트", kind: "연립", byJibun: true, wanted: undefined });
     // 지번이 없으면 이름으로
-    expect(pickMatch(recs, "강남빌라")).toEqual({ name: "강남빌라", byJibun: false });
+    expect(pickMatch(recs, "강남빌라")).toMatchObject({ name: "강남빌라", kind: "연립", byJibun: false });
   });
 
   it("시세박스 요약: 같은 이름 다른 건물은 지번으로 가려내고, 못 찾으면 준공연도도 비운다", () => {
@@ -156,5 +156,32 @@ describe("준공연도", () => {
     const s = summarize([], [R], "강남빌라", "109");
     expect(s.year).toBe("1993");
     expect(s.rows).toEqual([]);
+  });
+});
+
+import { kindHint, parseKey, recKey } from "@/lib/molit";
+describe("주상복합: 같은 이름·지번의 아파트와 오피스텔 구분", () => {
+  const rec = (kind: "아파트" | "오피스텔") => ({ name: "브라운스톤서울", jibun: "355", kind });
+  it("단지 이름에 '오피스텔'이 있으면 오피스텔 거래를 고른다", () => {
+    const recs = [rec("아파트"), rec("아파트"), rec("아파트"), rec("오피스텔")];
+    expect(pickMatch(recs, "브라운스톤서울오피스텔", "355")).toMatchObject({ name: "브라운스톤서울", kind: "오피스텔", byJibun: true, wanted: undefined });
+    // 이름에 종류가 없으면 거래 많은 쪽
+    expect(pickMatch(recs, "브라운스톤서울", "355")).toMatchObject({ kind: "아파트" });
+  });
+  it("오피스텔 거래가 없으면 아파트로 찾되 wanted로 알려 준다", () => {
+    expect(pickMatch([rec("아파트")], "브라운스톤서울오피스텔", "355")).toMatchObject({ kind: "아파트", wanted: "오피스텔" });
+  });
+  it("시세박스는 다른 종류 시세를 보여 주지 않고 준공연도만 남긴다", () => {
+    const T = { name: "브라운스톤서울", dong: "중림동", kind: "아파트" as const, jibun: "355", area: 84.878, floor: "28", price: 145000, date: "2026-10-25", canceled: false, dealType: "", buildYear: "2006" };
+    expect(summarize([T], [], "브라운스톤서울오피스텔", "355")).toEqual({ name: "브라운스톤서울", rows: [], year: "2006", wanted: "오피스텔" });
+    // 사용자가 아파트를 직접 고르면 그대로 보여 줌
+    expect(summarize([T], [], "브라운스톤서울오피스텔", "355", "브라운스톤서울|아파트").rows).toHaveLength(1);
+  });
+  it("선택값 이름|종류 저장·읽기 (예전 값은 이름만)", () => {
+    expect(recKey({ name: "삼성파크빌(324-7)", kind: "다세대" })).toBe("삼성파크빌(324-7)|다세대");
+    expect(parseKey("삼성파크빌(324-7)|다세대")).toEqual({ name: "삼성파크빌(324-7)", kind: "다세대" });
+    expect(parseKey("아남1")).toEqual({ name: "아남1" });
+    expect(kindHint("브라운스톤서울오피스텔")).toBe("오피스텔");
+    expect(kindHint("강남빌라")).toBeUndefined();
   });
 });

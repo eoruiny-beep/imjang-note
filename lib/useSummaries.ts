@@ -8,8 +8,9 @@ const TTL = 1000 * 60 * 60 * 12; // 12시간
  * 요약 형식이나 매칭 방식이 바뀌면 올림. localStorage 키(sumN:)와 /api/summary 요청 주소(v=N)에 같이 들어가
  * 브라우저에 남은 예전 요약(최대 12시간)과 HTTP 캐시(최대 1시간)를 한 번에 버리게 함.
  * 5: 빌라(연립·다세대) 지원, 엉뚱한 단지 매칭 방지, 준공연도 24개월까지
+ * 6: 주상복합의 아파트·오피스텔 구분
  */
-const VER = 5;
+const VER = 6;
 const PREFIX = `sum${VER}:`;
 const keyOf = (c: Complex) => `${c.lawd_cd}|${c.dong ?? ""}|${c.molit_name || c.name}|${c.lat.toFixed(4)},${c.lng.toFixed(4)}`;
 
@@ -52,7 +53,7 @@ export function useSummaries(items: Complex[]) {
         const job = todo.shift()!;
         inflight.current.add(job.k);
         try {
-          const q = new URLSearchParams({ lawd: job.c.lawd_cd!, dong: job.c.dong ?? "", name: job.c.molit_name || job.c.name, lat: String(job.c.lat), lng: String(job.c.lng), picked: job.c.molit_name ? "1" : "0", v: String(VER) });
+          const q = new URLSearchParams({ lawd: job.c.lawd_cd!, dong: job.c.dong ?? "", name: job.c.molit_name || job.c.name, lat: String(job.c.lat), lng: String(job.c.lng), picked: job.c.molit_name ? "1" : "0", want: job.c.name, v: String(VER) });
           const r = await fetch(`/api/summary?${q}`);
           if (r.ok) {
             const s = (await r.json()) as Summary;

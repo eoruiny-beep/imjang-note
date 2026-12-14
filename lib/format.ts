@@ -35,12 +35,12 @@ export const today = () => {
 /** 숫자와 점만 남김 */
 export const numOnly = (s: string) => s.replace(/[^0-9.]/g, "");
 
-/** 단지명 비교용 정규화: 공백·괄호·'아파트' 등 제거 */
+/** 단지명 비교용 정규화: 공백·괄호·'아파트'·'오피스텔' 등 제거 */
 export const normName = (s: string) =>
   s
     .toLowerCase()
     .replace(/\(.*?\)/g, "")
-    .replace(/아파트|apt|단지/g, "")
+    .replace(/아파트|오피스텔|apt|단지/g, "")
     .replace(/[\s·.\-_,]/g, "");
 
 /** 화면 표시용 단지명 (비어 있으면 대신 보여 줄 이름) */

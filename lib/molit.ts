@@ -138,38 +138,97 @@ export function sameJibun(a: string | undefined, b: string | undefined): boolean
   return !!n(a) && n(a) === n(b);
 }
 
-type Rec = { name: string; jibun: string };
+type Rec = { name: string; jibun: string; kind: HouseKind };
+
+/** 실거래 자료에서 한 건물을 가리키는 키. 주상복합은 아파트·오피스텔이 이름과 지번이 같아 종류까지 넣어 구분 */
+export const recKey = (r: { name: string; kind: HouseKind }) => `${r.name}|${r.kind}`;
+
+/** 저장된 선택값 "이름|종류" (예전 값은 이름만) → { name, kind } */
+export function parseKey(v: string | null | undefined): { name: string; kind?: HouseKind } {
+  const s = v ?? "";
+  const i = s.lastIndexOf("|");
+  if (i < 0) return { name: s };
+  return { name: s.slice(0, i), kind: (s.slice(i + 1) as HouseKind) || undefined };
+}
+
+/** 단지 이름에 종류가 들어 있으면 그 종류를 먼저 찾음 (예: "브라운스톤서울오피스텔" → 오피스텔) */
+export function kindHint(want: string): HouseKind | undefined {
+  if (/오피스텔/.test(want)) return "오피스텔";
+  if (/아파트/.test(want)) return "아파트";
+  return undefined;
+}
+
+export type Match = {
+  name: string;
+  kind?: HouseKind;
+  byJibun: boolean;
+  /** 이름에 든 종류(예: 오피스텔) 거래가 없어 다른 종류(예: 같은 건물 아파트)로 찾았을 때 원래 찾던 종류 */
+  wanted?: HouseKind;
+};
+
+/** 후보 중 이름이 가장 비슷하고 거래가 많은 건물 하나 (이름에 든 종류를 우선) */
+function best(cands: Rec[], want: string): Match | null {
+  if (!cands.length) return null;
+  const count = new Map<string, { r: Rec; n: number }>();
+  cands.forEach((r) => {
+    const k = recKey(r);
+    const c = count.get(k);
+    if (c) c.n++;
+    else count.set(k, { r, n: 1 });
+  });
+  const hint = kindHint(want);
+  const all = [...count.values()];
+  const pref = hint ? all.filter((c) => c.r.kind === hint) : [];
+  const pool = pref.length ? pref : all;
+  pool.sort((a, b) => nameScore(b.r.name, want) - nameScore(a.r.name, want) || b.n - a.n);
+  const top = pool[0].r;
+  return { name: top.name, kind: top.kind, byJibun: false, wanted: hint && top.kind !== hint ? hint : undefined };
+}
 
 /**
  * 실거래 자료에서 이 단지를 찾음.
- * 1) 같은 지번 거래가 있으면 그 이름 (빌라는 이름이 흔해서 지번이 가장 확실)
- * 2) 없으면 이름이 충분히 비슷한 단지
- * 3) 둘 다 없으면 "" (엉뚱한 단지를 붙이지 않음)
+ * 1) 같은 지번 거래가 있으면 그 건물 (빌라는 이름이 흔해서 지번이 가장 확실)
+ * 2) 없으면 이름이 충분히 비슷한 건물
+ * 3) 둘 다 없으면 name "" (엉뚱한 단지를 붙이지 않음)
+ * 주상복합처럼 같은 이름·지번에 아파트와 오피스텔이 함께 있으면 종류로 나누고, 단지 이름에 든 종류를 먼저 고름.
  */
-export function pickMatch(recs: Rec[], want: string, jibun?: string): { name: string; byJibun: boolean } {
+export function pickMatch(recs: Rec[], want: string, jibun?: string): Match {
+  const named = recs.filter((r) => r.name);
   if (jibun) {
-    const hit = recs.filter((r) => r.name && sameJibun(r.jibun, jibun)).map((r) => r.name);
-    if (hit.length) return { name: rankNames([...new Set(hit)], want)[0], byJibun: true };
+    const m = best(named.filter((r) => sameJibun(r.jibun, jibun)), want);
+    if (m) return { ...m, byJibun: true };
   }
-  const names = [...new Set(recs.map((r) => r.name))].filter(Boolean);
-  if (names.includes(want)) return { name: want, byJibun: false };
-  const best = rankNames(names, want)[0];
-  return best && nameScore(best, want) >= MIN_NAME_SCORE ? { name: best, byJibun: false } : { name: "", byJibun: false };
+  const m = best(named.filter((r) => r.name === want || nameScore(r.name, want) >= MIN_NAME_SCORE), want);
+  return m ?? { name: "", byJibun: false };
 }
 
-/** pickMatch 결과에 해당하는 거래만 (지번으로 찾았으면 같은 이름의 다른 건물은 뺌) */
-export const isMatch = (m: { name: string; byJibun: boolean }, jibun?: string) => (r: Rec) =>
-  !!m.name && r.name === m.name && (!m.byJibun || sameJibun(r.jibun, jibun));
+/** 이 단지의 거래만 (종류가 정해졌으면 같은 종류만, 지번으로 찾았으면 같은 지번만) */
+export const isMatch = (m: Pick<Match, "name" | "kind" | "byJibun">, jibun?: string) => (r: Rec) =>
+  !!m.name && r.name === m.name && (!m.kind || r.kind === m.kind) && (!m.byJibun || sameJibun(r.jibun, jibun));
 
 export type SummaryRow = { area: number; sale?: number; saleDate?: string; jeon?: number; jeonDate?: string; n: number };
-export type Summary = { name: string; rows: SummaryRow[]; year?: string; households?: number; error?: string };
+export type Summary = {
+  name: string;
+  rows: SummaryRow[];
+  year?: string;
+  households?: number;
+  /** 찾던 종류(예: 오피스텔) 거래가 없어 시세를 비워 둠 */
+  wanted?: string;
+  error?: string;
+};
 
 /** 한 단지의 평형별 최근 매매·전세 (거래 많은 평형 3개까지, 면적 순) */
-export function summarize(trades: Trade[], rents: Rent[], want: string, jibun?: string): Summary {
-  const m = pickMatch([...trades, ...rents], want, jibun);
+export function summarize(trades: Trade[], rents: Rent[], want: string, jibun?: string, picked?: string | null): Summary {
+  const p = picked ? parseKey(picked) : null;
+  const m: Match = p?.name ? { name: p.name, kind: p.kind, byJibun: false } : pickMatch([...trades, ...rents], want, jibun);
   if (!m.name) return { name: "", rows: [] };
   const mine = isMatch(m, jibun);
   const name = m.name;
+  if (m.wanted) {
+    // 오피스텔을 찾는데 같은 건물 아파트 거래만 있을 때: 다른 상품의 시세를 보여 주지 않고, 준공연도만 씀
+    const year = [...trades, ...rents].filter(mine).find((x) => x.buildYear)?.buildYear || undefined;
+    return { name, rows: [], year, wanted: m.wanted };
+  }
   const t = trades.filter((x) => mine(x) && !x.canceled).sort((a, b) => b.date.localeCompare(a.date));
   const j = rents.filter((x) => mine(x) && x.monthly === 0).sort((a, b) => b.date.localeCompare(a.date));
   const map = new Map<number, SummaryRow>();
