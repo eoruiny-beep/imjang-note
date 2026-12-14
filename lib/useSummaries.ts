@@ -58,8 +58,10 @@ export function useSummaries(items: Complex[]) {
           if (r.ok) {
             const s = (await r.json()) as Summary;
             writeCache(job.k, s);
-            if (alive) setMap((m) => ({ ...m, [job.id]: s }));
-          } else if (alive) {
+            // alive와 상관없이 반영: 불러오는 도중 목록(items)이 바뀌면 다음 실행은 이 단지를 inflight로 보고 건너뛰므로,
+            // 여기서 버리면 캐시에만 남고 화면은 계속 "불러오는 중"이 됨
+            setMap((m) => ({ ...m, [job.id]: s }));
+          } else {
             // 오류는 캐시하지 않음 → 다음에 다시 시도
             setMap((m) => ({ ...m, [job.id]: { name: "", rows: [], error: "실거래가를 불러오지 못했어요" } }));
           }
